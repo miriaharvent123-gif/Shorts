@@ -1,0 +1,34 @@
+name: Daily Shorts
+on:
+  schedule:
+    - cron: "0 6 * * *"   # 09:00 Istanbul
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fontconfig fonts-inter
+      - run: pip install -r requirements.txt
+      - run: python daily.py
+      - name: Publish videos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(videos/*.mp4 videos/*.txt)
+          if [ ${#files[@]} -gt 0 ]; then
+            gh release create "videos-$(date +%F)-$GITHUB_RUN_NUMBER" "${files[@]}" --title "Shorts $(date +%F)" --notes "Daily videos"
+          else
+            echo "::error::No videos. Add words to bank.py"; exit 1
+          fi
+      - name: Remember used puzzles
+        run: |
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git add history.json vault.json
+          git commit -m "used puzzles" && git push
